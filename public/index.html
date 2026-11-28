@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RepoRay — Codebase Architecture &amp; Blast Radius</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <rect x="1.5" y="1.5" width="4.5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.4"/>
+              <rect x="10" y="1.5" width="4.5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.4"/>
+              <rect x="5.75" y="10" width="4.5" height="4.5" rx="1" fill="currentColor"/>
+              <path d="M3.75 6V8.25H12.25V6M8 8.25V10" stroke="currentColor" stroke-width="1.3"/>
+            </svg>
+          </div>
+          <span class="brand-name">RepoRay</span>
+        </div>
+
+        <span class="divider-v" aria-hidden="true"></span>
+
+        <div class="workspace-controls">
+          <select id="presetSelect" class="control-select" title="Switch workspace preset"></select>
+          <div class="path-input-wrap">
+            <input
+              id="pathInput"
+              type="text"
+              class="path-input"
+              placeholder="Local directory path…"
+              spellcheck="false"
+            />
+            <button id="scanBtn" class="btn-scan">Scan</button>
+          </div>
+        </div>
+      </div>
+
+      <nav class="view-tabs" role="tablist">
+        <button class="tab-btn active" data-view="graph" role="tab">Graph</button>
+        <button class="tab-btn" data-view="health" role="tab">Health &amp; Hotspots</button>
+        <button class="tab-btn" data-view="diagnostics" role="tab">
+          Diagnostics
+          <span id="diagBadge" class="tab-count hidden">0</span>
+        </button>
+        <button class="tab-btn" data-view="report" role="tab">Markdown</button>
+      </nav>
+
+      <div class="topbar-right">
+        <button id="healthPill" class="health-indicator" title="View Architecture Health">
+          <span class="status-dot"></span>
+          <span id="healthGrade" class="health-grade">--</span>
+          <span id="healthScoreText" class="health-score">--/100</span>
+        </button>
+
+        <button id="themeToggleBtn" class="icon-toggle" title="Switch Light / Dark theme" aria-label="Toggle theme">
+          <svg id="themeIconSun" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"/>
+          </svg>
+          <svg id="themeIconMoon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Status Toast -->
+    <div id="toast" class="toast hidden" role="status"></div>
+
+    <!-- Main Workspace -->
+    <main class="main-area">
+      <!-- VIEW 1: INTERACTIVE DEPENDENCY GRAPH -->
+      <section id="view-graph" class="view-pane active">
+        <!-- Left Rail -->
+        <aside class="sidebar">
+          <div class="rail-block">
+            <div class="search-field">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
+              </svg>
+              <input
+                id="nodeSearch"
+                type="text"
+                placeholder="Find module…"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <kbd class="kbd-inline" id="searchKbd">/</kbd>
+              <button id="clearSearchBtn" class="icon-clear hidden" title="Clear">&times;</button>
+            </div>
+            <div id="searchResults" class="search-results hidden"></div>
+          </div>
+
+          <!-- Compact Architectural Ledger -->
+          <div class="rail-block ledger-block">
+            <div class="ledger-grid">
+              <div class="ledger-cell">
+                <span class="ledger-label">Modules</span>
+                <span class="ledger-val" id="kpiFiles">0</span>
+              </div>
+              <div class="ledger-cell">
+                <span class="ledger-label">Edges</span>
+                <span class="ledger-val" id="kpiEdges">0</span>
+              </div>
+              <div class="ledger-cell">
+                <span class="ledger-label">Cycles</span>
+                <span class="ledger-val" id="kpiCycles">0</span>
+              </div>
+              <div class="ledger-cell">
+                <span class="ledger-label">Code LOC</span>
+                <span class="ledger-val" id="kpiLoc">0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Layout & View Options -->
+          <div class="rail-block">
+            <div class="block-label">Layout</div>
+            <div class="segmented" id="layoutControl">
+              <button class="seg-btn active" data-layout="force">Organic</button>
+              <button class="seg-btn" data-layout="layered">Hierarchy</button>
+              <button class="seg-btn" data-layout="radial">Concentric</button>
+            </div>
+
+            <div class="block-label mt-14">Color By</div>
+            <div class="segmented" id="colorControl">
+              <button class="seg-btn active" data-color="cluster">Cluster</button>
+              <button class="seg-btn" data-color="risk">Risk</button>
+              <button class="seg-btn" data-color="blast">Impact</button>
+              <button class="seg-btn" data-color="instability">Stability</button>
+            </div>
+
+            <div class="check-group mt-14">
+              <label class="check-row">
+                <input type="checkbox" id="toggleCyclesOnly" />
+                <span>Circular dependencies only</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="toggleFlowAnim" checked />
+                <span>Directional flow cues</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="toggleLabels" checked />
+                <span>Show paths on cards</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Clusters -->
+          <div class="rail-block rail-grow">
+            <div class="block-head">
+              <span class="block-label">Clusters</span>
+              <button id="clearClusterBtn" class="link-action hidden">Reset</button>
+            </div>
+            <div id="clusterList" class="cluster-list"></div>
+          </div>
+
+          <!-- Subtle Legend & Footer -->
+          <div class="rail-footer">
+            <div class="mini-legend">
+              <span><i class="sw sw-selected"></i>Selected</span>
+              <span><i class="sw sw-direct"></i>1-Hop</span>
+              <span><i class="sw sw-trans"></i>2+ Hop</span>
+              <span><i class="sw sw-up"></i>Imports</span>
+              <span><i class="sw sw-cycle"></i>Cycle</span>
+            </div>
+            <div class="scan-meta" id="scanSpeedText">Ready</div>
+          </div>
+        </aside>
+
+        <!-- Center Drafting Canvas -->
+        <div class="canvas-stage" id="canvasStage">
+          <canvas id="graphCanvas"></canvas>
+
+          <!-- Clean Active Context Bar (only appears on selection / cycle / cluster) -->
+          <div id="focusBanner" class="context-bar hidden">
+            <span id="focusBannerText" class="context-text"></span>
+            <button id="clearFocusBtn" class="context-clear">Clear <kbd>Esc</kbd></button>
+          </div>
+
+          <!-- Bottom-Left Minimal Canvas Controls -->
+          <div class="canvas-toolbar">
+            <button id="zoomOutBtn" class="tool-btn" title="Zoom Out (-)">&minus;</button>
+            <button id="zoomInBtn" class="tool-btn" title="Zoom In (+)">+</button>
+            <span class="tool-sep"></span>
+            <button id="fitBtn" class="tool-btn" title="Fit to Canvas (F)">Fit</button>
+            <button id="reheatBtn" class="tool-btn" title="Re-arrange (R)">Relayout</button>
+          </div>
+
+          <!-- Hover Tooltip -->
+          <div id="graphTooltip" class="graph-tooltip hidden"></div>
+
+          <!-- Loading Overlay -->
+          <div id="loadingOverlay" class="loading-overlay hidden">
+            <div class="spinner"></div>
+            <div class="loading-text">Analyzing repository…</div>
+          </div>
+        </div>
+
+        <!-- Right Inspector -->
+        <aside class="inspector" id="inspector">
+          <!-- Default Project Overview -->
+          <div id="inspectorEmpty" class="inspector-scroll">
+            <div class="insp-section">
+              <div class="project-header">
+                <div class="grade-stamp" id="heroRing">
+                  <span id="heroGrade">--</span>
+                </div>
+                <div class="project-meta">
+                  <h2 id="heroProjectName">Loading…</h2>
+                  <p id="heroSubtitle" class="muted">Select any module card on the canvas to simulate its Blast Radius.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="insp-section">
+              <div class="block-label">Highest Risk Hotspots</div>
+              <div id="quickHotspots" class="list-stack"></div>
+            </div>
+
+            <div class="insp-section" id="quickCyclesCard">
+              <div class="block-label">Circular Dependencies</div>
+              <div id="quickCycles" class="list-stack"></div>
+            </div>
+
+            <div class="insp-section">
+              <div class="block-label">Shortcuts</div>
+              <div class="shortcut-list">
+                <div><span>Search modules</span><kbd>/</kbd></div>
+                <div><span>Fit graph to canvas</span><kbd>F</kbd></div>
+                <div><span>Re-run layout</span><kbd>R</kbd></div>
+                <div><span>Clear selection</span><kbd>Esc</kbd></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Selected Module Inspector -->
+          <div id="inspectorDetail" class="inspector-detail hidden">
+            <div class="detail-header">
+              <div class="detail-head-text">
+                <div class="detail-tags" id="detailBadges"></div>
+                <h3 id="detailFileName" class="detail-title"></h3>
+                <div id="detailFilePath" class="detail-path"></div>
+              </div>
+              <button id="closeInspectorBtn" class="close-btn" title="Close (Esc)">&times;</button>
+            </div>
+
+            <!-- Blast Radius Summary -->
+            <div class="blast-section">
+              <div class="blast-top">
+                <div>
+                  <div class="block-label">Blast Radius</div>
+                  <div class="blast-figures">
+                    <span id="blastCount" class="blast-number">0</span>
+                    <span class="blast-caption">affected modules</span>
+                    <span id="blastPct" class="blast-pct">0%</span>
+                  </div>
+                </div>
+                <div class="risk-box" id="detailRiskBadge">
+                  <span id="detailRiskScore">0</span>
+                  <small>Risk</small>
+                </div>
+              </div>
+
+              <div class="blast-meter-track">
+                <div class="blast-meter-fill" id="blastMeterFill" style="width: 0%"></div>
+              </div>
+
+              <div class="blast-stats-row">
+                <span>Direct (1-hop) <strong id="blastDirect">0</strong></span>
+                <span>Transitive <strong id="blastTransitive">0</strong></span>
+                <span>Max depth <strong id="blastDepth">0</strong></span>
+              </div>
+
+              <div id="blastChips" class="chip-wrap"></div>
+            </div>
+
+            <!-- Flat Hairline Metric Strip -->
+            <div class="metric-table">
+              <div class="metric-cell"><span class="m-lbl">Fan-In</span><span class="m-val" id="mFanIn">0</span></div>
+              <div class="metric-cell"><span class="m-lbl">Fan-Out</span><span class="m-val" id="mFanOut">0</span></div>
+              <div class="metric-cell"><span class="m-lbl">Instability</span><span class="m-val" id="mInstability">0.00</span></div>
+              <div class="metric-cell"><span class="m-lbl">Complexity</span><span class="m-val" id="mComplexity">1</span></div>
+              <div class="metric-cell"><span class="m-lbl">Code LOC</span><span class="m-val" id="mLoc">0</span></div>
+              <div class="metric-cell"><span class="m-lbl">Functions</span><span class="m-val" id="mFunctions">0</span></div>
+            </div>
+
+            <!-- Sub-navigation -->
+            <div class="subtabs">
+              <button class="subtab-btn active" data-subtab="connections">Connections</button>
+              <button class="subtab-btn" data-subtab="source">Source Preview</button>
+            </div>
+
+            <div id="subtab-connections" class="subtab-pane active">
+              <div class="conn-block">
+                <div class="block-label">Imports (<span id="importsCount">0</span>)</div>
+                <div id="detailImports" class="list-stack"></div>
+              </div>
+              <div class="conn-block">
+                <div class="block-label">Dependents (<span id="dependentsCount">0</span>)</div>
+                <div id="detailDependents" class="list-stack"></div>
+              </div>
+              <div class="conn-block">
+                <div class="block-label">External Packages (<span id="externalsCount">0</span>)</div>
+                <div id="detailExternals" class="tag-row"></div>
+              </div>
+              <div class="conn-block" id="detailTodosWrap">
+                <div class="block-label">Annotations</div>
+                <div id="detailTodos" class="todo-stack"></div>
+              </div>
+            </div>
+
+            <div id="subtab-source" class="subtab-pane">
+              <div id="sourceViewer" class="source-viewer"></div>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- VIEW 2: HEALTH & HOTSPOTS -->
+      <section id="view-health" class="view-pane scrollable-view">
+        <div class="page-wrap">
+          <div class="page-header">
+            <div>
+              <h1>Architecture Health</h1>
+              <p class="muted">Structural integrity, coupling balance, complexity distribution, and refactoring hotspots.</p>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="sheet-card">
+              <div class="block-label">Overall Score</div>
+              <div class="health-overview">
+                <div class="score-stamp" id="dashScoreDial">
+                  <span id="dashGrade">--</span>
+                  <small id="dashScoreSub">-- / 100</small>
+                </div>
+                <div class="pillar-list" id="pillarBars"></div>
+              </div>
+            </div>
+
+            <div class="sheet-card">
+              <div class="block-label">Recommendations</div>
+              <div id="recommendationsList" class="rec-stack"></div>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="sheet-card">
+              <div class="block-label">Languages</div>
+              <div id="languageBreakdown" class="pillar-list mt-12"></div>
+            </div>
+            <div class="sheet-card">
+              <div class="block-label">External Dependencies</div>
+              <div id="externalDepList" class="tag-row mt-12"></div>
+            </div>
+          </div>
+
+          <div class="sheet-card table-card">
+            <div class="sheet-card-head">
+              <div>
+                <div class="block-label">Risk &amp; Refactoring Hotspots</div>
+                <p class="muted small">Click any row to open its Blast Radius on the graph.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Module</th>
+                    <th>Cluster</th>
+                    <th class="num">Risk</th>
+                    <th class="num">Complexity</th>
+                    <th class="num">LOC</th>
+                    <th class="num">In / Out</th>
+                    <th class="num">Blast Radius</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="hotspotsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: DIAGNOSTICS -->
+      <section id="view-diagnostics" class="view-pane scrollable-view">
+        <div class="page-wrap">
+          <div class="page-header">
+            <div>
+              <h1>Structural Diagnostics</h1>
+              <p class="muted">Circular dependency loops (Tarjan SCC), unreferenced modules, and broken local imports.</p>
+            </div>
+          </div>
+
+          <div class="sheet-card">
+            <div class="block-label">Circular Dependency Chains</div>
+            <div id="cyclesContainer" class="diag-stack mt-12"></div>
+          </div>
+
+          <div class="two-col">
+            <div class="sheet-card">
+              <div class="block-label">Orphan / Unreferenced Modules</div>
+              <div id="orphansContainer" class="diag-stack mt-12"></div>
+            </div>
+            <div class="sheet-card">
+              <div class="block-label">Broken Local Imports</div>
+              <div id="brokenContainer" class="diag-stack mt-12"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: ARCHITECTURE MARKDOWN -->
+      <section id="view-report" class="view-pane scrollable-view">
+        <div class="page-wrap">
+          <div class="page-header row-between">
+            <div>
+              <h1>ARCHITECTURE.md Export</h1>
+              <p class="muted">Ready to commit into your repository documentation with an embedded Mermaid diagram.</p>
+            </div>
+            <div class="btn-row">
+              <button id="copyMdBtn" class="btn-outline">Copy Markdown</button>
+              <button id="downloadMdBtn" class="btn-solid">Download .md</button>
+            </div>
+          </div>
+
+          <div class="sheet-card code-sheet">
+            <pre id="markdownPreview" class="markdown-preview">Generating report…</pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

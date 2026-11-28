@@ -1,0 +1,41 @@
+{
+  "name": "reporay",
+  "version": "1.0.0",
+  "description": "Zero-dependency codebase X-Ray: interactive dependency graph, blast-radius simulator, circular dependency detector, and architecture health analyzer.",
+  "type": "module",
+  "main": "src/analyzer/index.js",
+  "bin": {
+    "reporay": "./bin/reporay.js"
+  },
+  "scripts": {
+    "start": "node bin/reporay.js serve ./examples/nebula-commerce",
+    "self": "node bin/reporay.js serve .",
+    "scan": "node bin/reporay.js scan . --ignore examples",
+    "scan:demo": "node bin/reporay.js scan ./examples/nebula-commerce",
+    "report": "node bin/reporay.js report . --ignore examples",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "static-analysis",
+    "dependency-graph",
+    "architecture",
+    "blast-radius",
+    "circular-dependencies",
+    "code-health",
+    "developer-tools",
+    "cli"
+  ],
+  "license": "MIT",
+  "author": "Fkalsasx",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/fkalsasx/reporay.git"
+  },
+  "homepage": "https://github.com/fkalsasx/reporay#readme",
+  "bugs": {
+    "url": "https://github.com/fkalsasx/reporay/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
