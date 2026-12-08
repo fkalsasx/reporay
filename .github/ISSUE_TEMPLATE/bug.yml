@@ -1,0 +1,25 @@
+name: Bug report
+description: Report a parsing, graph, CLI, or Web Studio issue with a small reproduction.
+body:
+  - type: markdown
+    attributes:
+      value: Please use a minimal synthetic snippet rather than private proprietary source code. See SECURITY.md for security reports.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe the observed behavior, expected behavior, and exact CLI command or UI steps.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Node.js version (`node -v`), browser (if Studio UI), and target file language (JS/TS/Python/CSS/HTML).
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: Small synthetic file/import example or command output.
